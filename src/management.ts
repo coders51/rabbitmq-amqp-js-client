@@ -297,7 +297,7 @@ function addQuorumArgumentsFrom(args: Record<string, unknown>, options: Partial<
   return {
     ...args,
     ...(options.deadLetterStrategy ? { "x-dead-letter-strategy": options.deadLetterStrategy } : {}),
-    ...(options.deliveryLimit ? { "x-max-delivery-limit": options.deliveryLimit } : {}),
+    ...(options.deliveryLimit ? { "x-delivery-limit": options.deliveryLimit } : {}),
     ...(options.initialGroupSize ? { "x-quorum-initial-group-size": options.initialGroupSize } : {}),
     ...(options.targetGroupSize ? { "x-quorum-target-group-size": options.targetGroupSize } : {}),
   }
