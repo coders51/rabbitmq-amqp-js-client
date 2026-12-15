@@ -528,6 +528,62 @@ describe("Consumer", () => {
     })
   }, 15000)
 
+  test("consumer can requeue a message as a failed delivery in a queue", async () => {
+    const messages: Message[] = []
+    const consumer = await connection.createConsumer({
+      queue: { name: requeueQueueName },
+      messageHandler: (context, message) => {
+        messages.push(message)
+        if (messages.length === 1) {
+          context.requeueFailed({ "x-opt-annotation-key": "annotation-value" })
+          return
+        }
+        context.accept()
+      },
+    })
+
+    consumer.start()
+    const publisher = await connection.createPublisher({ queue: { name: requeueQueueName } })
+    await publisher.publish(createAmqpMessage({ body: "ciao" }))
+
+    await eventually(async () => {
+      expect(messages).lengthOf(2)
+      expect(messages[0].message_annotations!["x-delivery-count"]).toBeUndefined()
+      expect(messages[1].message_annotations!["x-delivery-count"]).toEqual(1)
+      expect(messages[1].message_annotations!["x-opt-annotation-key"]).toEqual("annotation-value")
+    })
+  }, 15000)
+
+  test("consumer dead-letters a message requeued as a failed delivery past the delivery limit", async () => {
+    const deliveryLimitQueueName = "test-delivery-limit-queue"
+    await management.declareQueue(deliveryLimitQueueName, {
+      type: "quorum",
+      deliveryLimit: 1,
+      arguments: {
+        "x-dead-letter-exchange": deadLetterExchangeName,
+        "x-dead-letter-routing-key": deadLetterBindingKey,
+      },
+    })
+    let deliveries = 0
+    const consumer = await connection.createConsumer({
+      queue: { name: deliveryLimitQueueName },
+      messageHandler: (context) => {
+        deliveries++
+        context.requeueFailed()
+      },
+    })
+
+    consumer.start()
+    const publisher = await connection.createPublisher({ queue: { name: deliveryLimitQueueName } })
+    await publisher.publish(createAmqpMessage({ body: "ciao" }))
+
+    await eventually(async () => {
+      expect(deliveries).eql(2)
+      const deadLetterInfo = await management.getQueueInfo(deadLetterQueueName)
+      expect(deadLetterInfo.getInfo.messageCount).eql(1)
+    })
+  }, 15000)
+
   test("consumer with initialCredits never holds more unsettled messages than its credits", async () => {
     const publisher = await connection.createPublisher({ queue: { name: queueName } })
     for (let i = 0; i < 20; i++) {
