@@ -82,6 +82,10 @@ Settled messages (`accept`, `discard` or `requeue`) give their credit back to th
 RabbitMQ AMQP 1.0 clients, so the consumer never holds more than `initialCredits` unsettled messages. After an automatic
 reconnection the consumer starts again with `initialCredits` credits.
 
+`requeue` puts the message back in the queue without counting it as a failed delivery, while `requeueFailed` counts it.
+Since RabbitMQ 4.3, quorum queues only increase `x-delivery-count` (and dead-letter the message past `x-delivery-limit`)
+on failed deliveries, see [poison message handling](https://www.rabbitmq.com/docs/quorum-queues#poison-message-handling).
+
 For pre-settled consumers (`preSettled: true`) messages are settled by the broker, so their credit is given back as they
 are delivered to the `messageHandler`. In this case `initialCredits` limits how many messages the client buffers, not
 how many asynchronous handlers are running at the same time.
