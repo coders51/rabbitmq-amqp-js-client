@@ -4,6 +4,7 @@ export interface DeliveryContext {
   accept(): void
   discard(annotations?: MessageAnnotations): void
   requeue(annotations?: MessageAnnotations): void
+  requeueFailed(annotations?: MessageAnnotations): void
 }
 
 export class AmqpDeliveryContext implements DeliveryContext {
@@ -59,6 +60,17 @@ export class AmqpDeliveryContext implements DeliveryContext {
       message_annotations: annotations,
     })
   }
+
+  requeueFailed(annotations?: MessageAnnotations): void {
+    if (this.receiverLink.is_closed()) throw new Error("Receiver link is closed")
+
+    this.delivery.modified({
+      delivery_failed: true,
+      undeliverable_here: false,
+      message_annotations: annotations,
+    })
+    this.onSettled?.()
+  }
 }
 
 export class PreSettledDeliveryContext implements DeliveryContext {
@@ -71,6 +83,10 @@ export class PreSettledDeliveryContext implements DeliveryContext {
   }
 
   requeue() {
+    throw new Error("Pre-settle ON, message is already disposed.")
+  }
+
+  requeueFailed() {
     throw new Error("Pre-settle ON, message is already disposed.")
   }
 }
