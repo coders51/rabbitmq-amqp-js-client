@@ -111,6 +111,7 @@ describe("Management", () => {
       await eventually(async () => {
         const queueInfo = await getQueueInfo(queue.getInfo.name)
         expect(queueInfo.ok).to.eql(true)
+        expect(queueInfo.body.arguments).to.include({ "x-delivery-limit": 123 })
         expect(queue.getInfo.arguments).to.eql(queueInfo.body.arguments)
         expect(queue.getInfo.autoDelete).to.eql(queueInfo.body.auto_delete)
         expect(queue.getInfo.durable).to.eql(queueInfo.body.durable)
